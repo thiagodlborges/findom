@@ -1108,13 +1108,15 @@ function openComment(evt, rowId, mi) {
   _cmnt = { rowId, mi };
   ta.value = r ? (rowYearArr(r, state.year, 'comments')[mi] || '') : '';
 
-  // Position popover near the button
+  // Position popover near the button (popover is position:fixed → viewport coordinates)
   const rect = evt.currentTarget.getBoundingClientRect();
   const pw = 220, ph = 130;
-  let left = rect.left + window.scrollX;
-  let top  = rect.bottom + window.scrollY + 4;
+  let left = rect.left;
+  let top  = rect.bottom + 4;
   if (left + pw > window.innerWidth - 8) left = window.innerWidth - pw - 8;
-  if (top + ph > window.innerHeight + window.scrollY - 8) top = rect.top + window.scrollY - ph - 4;
+  if (left < 8) left = 8;
+  if (top + ph > window.innerHeight - 8) top = rect.top - ph - 4;
+  if (top < 8) top = 8;
 
   pop.style.left = left + 'px';
   pop.style.top  = top  + 'px';
