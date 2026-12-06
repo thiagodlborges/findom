@@ -249,6 +249,7 @@
   .table-wrap, .cota-table-wrap { -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; touch-action:pan-x pan-y; }
   .cell-input { touch-action:pan-x pan-y; }
   .nav-tab .ti { margin-right:5px; }
+  .cell-actions { display:contents; }
   .month-jump { display:none; }
   .copy-opt { display:flex; align-items:center; gap:8px; font-size:.8rem; color:var(--text); text-transform:none; letter-spacing:0; cursor:pointer; }
   .copy-opt input { width:auto !important; }
@@ -276,15 +277,16 @@
 
     /* Tabelas: coluna do item estreita; cada mês tem largura própria e rola de lado */
     table, .cota-table { min-width:0; }
-    #page-anual table, #page-casa table, .cota-table { table-layout:fixed; width:calc(104px + 112px * 12); }
-    #page-anual thead th, #page-casa thead th, .cota-table thead th { width:112px; }
+    #page-anual table, #page-casa table, .cota-table { table-layout:fixed; width:calc(104px + 124px * 12); }
+    #page-anual thead th, #page-casa thead th, .cota-table thead th { width:124px; }
     #page-anual thead th:first-child, #page-casa thead th:first-child, .cota-table thead th:first-child { width:104px; }
     .pay-btn .pg { display:none; }
     thead th:first-child, tbody td:first-child,
     .cota-table thead th:first-child, .cota-table tbody td:first-child { min-width:104px; max-width:104px; white-space:normal; line-height:1.25; font-size:.72rem; padding-left:6px; padding-right:6px; word-break:break-word; }
     thead th, .cota-table thead th { padding:8px 6px; }
-    td.editable { padding:4px 6px !important; min-width:112px; }
+    td.editable { padding:4px 6px !important; min-width:124px; }
     .cell-wrap { flex-wrap:wrap; justify-content:flex-end; gap:2px; }
+    .cell-actions { display:flex; flex:1 1 100%; flex-wrap:nowrap; justify-content:flex-end; align-items:center; gap:4px; }
     .cell-input { flex:1 1 100%; font-size:.9rem; min-height:34px; min-width:0; }
     .pay-btn { font-size:.78rem; padding:6px 8px; min-height:32px; min-width:32px; }
     .repl-btn, .cmnt-btn { font-size:1rem; min-width:28px; min-height:32px; padding:0; }
@@ -1117,7 +1119,7 @@ function renderTable() {
       return `<td class="editable"><div class="cell-wrap">
         <input class="cell-input ${inputCls}" value="${r2(v)||''}" placeholder="—"
           onblur="updateCell('${row.id}',${i},this.value)" onfocus="this.select()">
-        ${payBtn}${replBtn}${cmntBtn}
+        <div class="cell-actions">${payBtn}${replBtn}${cmntBtn}</div>
       </div></td>`;
     }).join('');
     tr.innerHTML = `<td><button class="del-btn" onclick="deleteRow('${row.id}')" title="Excluir">✕</button>${row.name}</td>` + cells;
