@@ -245,7 +245,66 @@
   .gs-status.ok { color:var(--green); }
   .gs-status.err { color:var(--red); }
 
-  @media(max-width:860px) { .proj-grid{grid-template-columns:1fr} .page{padding:14px} .header{padding:10px 14px;flex-wrap:wrap;gap:8px} }
+  /* Rolagem horizontal por toque: não deixa o navegador "prender" o gesto nos inputs */
+  .table-wrap, .cota-table-wrap { -webkit-overflow-scrolling:touch; overscroll-behavior-x:contain; touch-action:pan-x pan-y; }
+  .cell-input { touch-action:pan-x pan-y; }
+  .nav-tab .ti { margin-right:5px; }
+  .month-jump { display:none; }
+  .copy-opt { display:flex; align-items:center; gap:8px; font-size:.8rem; color:var(--text); text-transform:none; letter-spacing:0; cursor:pointer; }
+  .copy-opt input { width:auto !important; }
+
+  @media(max-width:860px) {
+    .proj-grid{grid-template-columns:1fr}
+    .page{padding:12px}
+    body { padding-bottom:calc(68px + env(safe-area-inset-bottom)); }
+
+    /* Cabeçalho enxuto (logo + status) e abas fixas no rodapé, ao alcance do polegar */
+    .header { padding:8px 12px; flex-wrap:nowrap; gap:8px; }
+    .gs-btn { padding:6px 10px; font-size:.7rem; }
+    .nav-tabs { position:fixed; left:0; right:0; bottom:0; z-index:150; order:3; border-radius:0; background:var(--surface); border-top:1px solid var(--border); padding:4px 4px calc(4px + env(safe-area-inset-bottom)); gap:2px; justify-content:space-between; }
+    .nav-tab { flex:1; min-width:0; display:flex; flex-direction:column; align-items:center; gap:2px; padding:6px 2px; min-height:52px; font-size:.62rem; }
+    .nav-tab .ti { margin:0; font-size:1.25rem; line-height:1; }
+
+    /* Cabeçalho de página: título em cima, controles ocupando a largura */
+    .page-header { margin-bottom:14px; }
+    .page-header h2 { font-size:1.1rem; width:100%; }
+    .page-header > div { width:100%; }
+    .year-nav { gap:6px; }
+    .year-nav button { width:40px; height:40px; font-size:1.2rem; }
+    .year-nav span { min-width:52px; font-size:1.05rem; }
+    .add-row-btn, .cota-add-btn, .cota-change-btn { min-height:40px; padding:9px 14px; font-size:.78rem; }
+
+    /* Tabelas: coluna do item estreita; cada mês tem largura própria e rola de lado */
+    table, .cota-table { min-width:0; }
+    #page-anual table, #page-casa table, .cota-table { table-layout:fixed; width:calc(104px + 112px * 12); }
+    #page-anual thead th, #page-casa thead th, .cota-table thead th { width:112px; }
+    #page-anual thead th:first-child, #page-casa thead th:first-child, .cota-table thead th:first-child { width:104px; }
+    .pay-btn .pg { display:none; }
+    thead th:first-child, tbody td:first-child,
+    .cota-table thead th:first-child, .cota-table tbody td:first-child { min-width:104px; max-width:104px; white-space:normal; line-height:1.25; font-size:.72rem; padding-left:6px; padding-right:6px; word-break:break-word; }
+    thead th, .cota-table thead th { padding:8px 6px; }
+    td.editable { padding:4px 6px !important; min-width:112px; }
+    .cell-wrap { flex-wrap:wrap; justify-content:flex-end; gap:2px; }
+    .cell-input { flex:1 1 100%; font-size:.9rem; min-height:34px; min-width:0; }
+    .pay-btn { font-size:.78rem; padding:6px 8px; min-height:32px; min-width:32px; }
+    .repl-btn, .cmnt-btn { font-size:1rem; min-width:28px; min-height:32px; padding:0; }
+    .del-btn { font-size:.9rem; min-width:28px; min-height:28px; }
+
+    /* Barra de meses: pula direto pra coluna do mês */
+    .month-jump { display:flex; gap:6px; overflow-x:auto; padding:6px 0 8px; margin-bottom:2px; position:sticky; top:var(--hdr-h,52px); z-index:50; background:var(--bg); -webkit-overflow-scrolling:touch; scrollbar-width:none; }
+    .month-jump::-webkit-scrollbar { display:none; }
+    .month-jump button { flex:0 0 auto; min-width:46px; min-height:36px; padding:0 10px; border-radius:99px; border:1px solid var(--border); background:var(--surface); color:var(--muted); font-family:'Syne',sans-serif; font-size:.74rem; font-weight:600; cursor:pointer; }
+    .month-jump button.cur { border-color:var(--accent); color:var(--accent); }
+    .month-jump button:active { background:var(--accent); color:#fff; }
+
+    /* Modais viram "bottom sheet", com campos grandes (16px evita zoom no iOS) */
+    .modal-overlay { align-items:flex-end; }
+    .modal { width:100%; max-width:100vw; border-radius:16px 16px 0 0; max-height:92vh; overflow-y:auto; padding:20px 16px calc(20px + env(safe-area-inset-bottom)); }
+    .modal-field input, .modal-field select { font-size:16px; padding:11px 12px; }
+    .modal-btns { flex-direction:column-reverse; }
+    .btn { min-height:44px; }
+    .cmnt-popover textarea { font-size:16px; }
+  }
 </style>
 </head>
 <body>
@@ -276,12 +335,12 @@
 <div class="header">
   <div class="logo">Finanças<span>Casa</span></div>
   <div class="nav-tabs">
-    <button class="nav-tab active" onclick="showPage('anual')">📊 Anual</button>
-    <button class="nav-tab" onclick="showPage('cotas')">👤 Cotas</button>
-    <button class="nav-tab" onclick="showPage('decimo')">🎁 13º</button>
-    <button class="nav-tab" onclick="showPage('casa')">🏠 Casa</button>
-    <button class="nav-tab" onclick="showPage('projecao')">🔮 Projeção</button>
-    <button class="nav-tab" onclick="showPage('config')">⚙️ Config</button>
+    <button class="nav-tab active" onclick="showPage('anual')"><span class="ti">📊</span><span class="tl">Anual</span></button>
+    <button class="nav-tab" onclick="showPage('cotas')"><span class="ti">👤</span><span class="tl">Cotas</span></button>
+    <button class="nav-tab" onclick="showPage('decimo')"><span class="ti">🎁</span><span class="tl">13º</span></button>
+    <button class="nav-tab" onclick="showPage('casa')"><span class="ti">🏠</span><span class="tl">Casa</span></button>
+    <button class="nav-tab" onclick="showPage('projecao')"><span class="ti">🔮</span><span class="tl">Projeção</span></button>
+    <button class="nav-tab" onclick="showPage('config')"><span class="ti">⚙️</span><span class="tl">Config</span></button>
   </div>
   <button class="gs-btn" id="gsStatusBtn" onclick="showPage('config')">
     <div class="dot" id="gsDot"></div>
@@ -302,6 +361,7 @@
       </div>
       <button class="add-row-btn" onclick="openAddRow('receita')">＋ Receita</button>
       <button class="add-row-btn" onclick="openAddRow('despesa')">＋ Despesa</button>
+      <button class="add-row-btn" onclick="openCopyYear()">📋 Copiar para outro ano</button>
     </div>
   </div>
   <div class="table-wrap">
@@ -471,6 +531,33 @@
       <button class="btn btn-ghost" onclick="removerParcelasOrfasCota()">Remover parcelas órfãs</button>
     </div>
     <div id="integridadeResultado" style="margin-top:12px;font-size:.8rem;line-height:1.6;white-space:pre-wrap"></div>
+  </div>
+</div>
+
+<!-- MODAL: COPIAR VALORES ENTRE ANOS -->
+<div class="modal-overlay" id="modalCopyYear">
+  <div class="modal">
+    <h3>Copiar valores entre anos</h3>
+    <div class="modal-2col">
+      <div class="modal-field"><label>De (ano)</label><input id="copyFrom" type="number" inputmode="numeric" oninput="previewCopyYear()"></div>
+      <div class="modal-field"><label>Para (ano)</label><input id="copyTo" type="number" inputmode="numeric" oninput="previewCopyYear()"></div>
+    </div>
+    <div class="modal-field">
+      <label>O que copiar</label>
+      <select id="copyTipo" onchange="previewCopyYear()">
+        <option value="despesa">Despesas</option>
+        <option value="receita">Receitas</option>
+        <option value="ambos">Receitas e despesas</option>
+      </select>
+    </div>
+    <div class="modal-field">
+      <label class="copy-opt"><input type="checkbox" id="copyOverwrite" onchange="previewCopyYear()"> Sobrescrever valores já lançados no ano de destino</label>
+    </div>
+    <div class="parcela-preview" id="copyPreview"></div>
+    <div class="modal-btns">
+      <button class="btn btn-accent" onclick="confirmCopyYear()">Copiar</button>
+      <button class="btn btn-ghost" onclick="closeModal('modalCopyYear')">Cancelar</button>
+    </div>
   </div>
 </div>
 
@@ -1014,7 +1101,7 @@ function renderTable() {
       const haVal = v && v !== 0;
       const isPaid = haVal && (paidArr[i] === true);
       const inputCls = haVal ? (isPaid ? 'paid' : 'pending') : '';
-      const btnLabel = isPaid ? '✓ pago' : '○';
+      const btnLabel = isPaid ? '✓<span class="pg"> pago</span>' : '○';
       const btnCls   = isPaid ? 'pay-btn is-paid' : 'pay-btn';
       const payBtn = haVal
         ? `<button class="${btnCls}" onclick="togglePaid('${row.id}',${i})" title="${isPaid?'Marcar como pendente':'Marcar como pago/recebido'}">${btnLabel}</button>`
@@ -1058,6 +1145,7 @@ function renderTable() {
   const trS=document.createElement('tr'); trS.className='saldo-row';
   trS.innerHTML=`<td>SALDO</td>`+saldos.map(v=>`<td class="${cc(v)}">${fmt(v)}</td>`).join('');
   tb.appendChild(trS);
+  setupAnualMonthJump();
 }
 function updateCell(id,i,raw) {
   const r=state.rows.find(x=>x.id===id); if(!r) return;
@@ -1172,6 +1260,87 @@ function addRow() {
 }
 document.getElementById('modalName').addEventListener('keydown',e=>{if(e.key==='Enter')addRow();});
 
+// ── COPIAR VALORES ENTRE ANOS ────────────────────────────────
+function openCopyYear() {
+  document.getElementById('copyFrom').value = state.year;
+  document.getElementById('copyTo').value = state.year + 1;
+  document.getElementById('copyTipo').value = 'despesa';
+  document.getElementById('copyOverwrite').checked = false;
+  previewCopyYear();
+  openModal('modalCopyYear');
+}
+function copyYearPlan() {
+  const from = parseInt(document.getElementById('copyFrom').value);
+  const to   = parseInt(document.getElementById('copyTo').value);
+  const tipo = document.getElementById('copyTipo').value;
+  const over = document.getElementById('copyOverwrite').checked;
+  const plan = []; let ignorados = 0; const itens = new Set();
+  if (isNaN(from) || isNaN(to) || from === to) return { from, to, plan, ignorados, itens: 0, invalido: true };
+  state.rows.forEach(r => {
+    if (tipo !== 'ambos' && r.type !== tipo) return;
+    const src = (r.values && r.values[from]) || [];
+    const dst = (r.values && r.values[to])   || [];
+    for (let i = 0; i < 12; i++) {
+      const v = src[i];
+      if (!v) continue;
+      if (dst[i] && !over) { ignorados++; continue; }
+      plan.push({ r, i, v }); itens.add(r.id);
+    }
+  });
+  return { from, to, plan, ignorados, itens: itens.size };
+}
+function previewCopyYear() {
+  const el = document.getElementById('copyPreview');
+  const { plan, ignorados, itens, invalido, from, to } = copyYearPlan();
+  if (invalido) { el.innerHTML = 'Informe dois anos diferentes.'; return; }
+  el.innerHTML = `Serão copiados <strong>${plan.length}</strong> valores de <strong>${itens}</strong> itens, de ${from} para ${to}.`
+    + (ignorados ? `<br>${ignorados} valores já lançados em ${to} serão mantidos.` : '')
+    + '<br>Os valores copiados entram como pendentes (não pagos).';
+}
+function confirmCopyYear() {
+  const { plan, to, invalido } = copyYearPlan();
+  if (invalido || !plan.length) { alert('Nada para copiar com essas opções.'); return; }
+  plan.forEach(({ r, i, v }) => {
+    rowYearArr(r, to, 'values')[i] = v;
+    rowYearArr(r, to, 'paid')[i] = false;
+  });
+  state.year = to;
+  save(); closeModal('modalCopyYear'); renderTable();
+}
+
+// ── NAVEGAÇÃO POR MÊS (mobile) ───────────────────────────────
+const isMobile = () => window.matchMedia('(max-width:860px)').matches;
+function scrollToMonth(wrap, mi, smooth=true) {
+  const th = wrap.querySelectorAll('thead th')[mi+1]; if (!th) return;
+  const first = wrap.querySelector('thead th:first-child').offsetWidth;
+  wrap.scrollTo({ left: Math.max(0, th.offsetLeft - first), behavior: smooth ? 'smooth' : 'auto' });
+}
+function ensureMonthJump(wrap) {
+  if (!wrap || !wrap.querySelector('table')) return;
+  let bar = wrap.previousElementSibling;
+  if (!bar || !bar.classList.contains('month-jump')) {
+    bar = document.createElement('div'); bar.className = 'month-jump';
+    const cur = new Date().getMonth();
+    bar.innerHTML = MONTHS.map((m,i)=>`<button type="button" data-m="${i}" class="${i===cur?'cur':''}">${m}</button>`).join('');
+    bar.addEventListener('click', e => { const b = e.target.closest('button'); if (b) scrollToMonth(wrap, +b.dataset.m); });
+    wrap.parentNode.insertBefore(bar, wrap);
+  }
+}
+function syncHeaderHeight() {
+  document.documentElement.style.setProperty('--hdr-h', document.querySelector('.header').offsetHeight + 'px');
+}
+window.addEventListener('resize', syncHeaderHeight);
+window.addEventListener('load', syncHeaderHeight);
+let _anualScrolled = false;
+function setupAnualMonthJump() {
+  const wrap = document.querySelector('#page-anual .table-wrap');
+  ensureMonthJump(wrap);
+  if (!_anualScrolled && isMobile() && state.year === new Date().getFullYear()) {
+    _anualScrolled = true;
+    scrollToMonth(wrap, new Date().getMonth(), false);
+  }
+}
+
 // ── MODAL ────────────────────────────────────────────────────
 function openModal(id)  { document.getElementById(id).classList.add('open'); }
 function closeModal(id) { document.getElementById(id).classList.remove('open'); }
@@ -1227,6 +1396,8 @@ function getFuturas(pessoaId) {
 function renderCotas() {
   document.getElementById('cotaYearDisplay').textContent = state.cotaYear;
   const cont=document.getElementById('cotasContainer');
+  // Preserva a rolagem lateral de cada tabela (re-renderizar não deve voltar pra Janeiro)
+  const scrolls=[...cont.querySelectorAll('.cota-table-wrap')].map(w=>w.scrollLeft);
   cont.innerHTML='';
 
   state.pessoas.forEach(pessoa=>{
@@ -1286,6 +1457,7 @@ function renderCotas() {
     mkR('cota-saldo-row','SALDO ACUMULADO', fim, cc);
 
     tbl.appendChild(tb); wrap.appendChild(tbl); block.appendChild(wrap);
+    ensureMonthJump(wrap);
 
     if(futuras>0) {
       const info=document.createElement('div');
@@ -1296,6 +1468,7 @@ function renderCotas() {
 
     const hr=document.createElement('hr'); hr.className='cota-divider';
     block.appendChild(hr); cont.appendChild(block);
+    wrap.scrollLeft = scrolls[state.pessoas.indexOf(pessoa)] || 0;
   });
 }
 
@@ -1749,6 +1922,7 @@ function deleteCasaInvestimento(id) {
   save(); renderCasa();
 }
 function renderCasa() {
+  ensureMonthJump(document.querySelector('#page-casa .table-wrap'));
   document.getElementById('casaYearDisplay').textContent = state.casaYear;
 
   const o = state.casaObjetivo || {valorCasa:0,valorTerreno:0,percentual:35};
