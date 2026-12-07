@@ -563,6 +563,20 @@
   </div>
 </div>
 
+<!-- MODAL: REMOVER LINHA -->
+<div class="modal-overlay" id="modalRemoveRow">
+  <div class="modal">
+    <h3 id="removeRowTitle">Remover linha</h3>
+    <p id="removeRowText" style="font-size:.8rem;color:var(--muted);line-height:1.6;margin-bottom:14px"></p>
+    <div class="modal-btns" style="flex-direction:column;margin-top:0">
+      <button class="btn btn-accent" id="removeRowAno" onclick="confirmRemoveRow('ano')">Só neste ano</button>
+      <button class="btn btn-accent" id="removeRowAdiante" onclick="confirmRemoveRow('adiante')">Deste ano em diante</button>
+      <button class="btn btn-ghost" style="color:var(--red)" onclick="confirmRemoveRow('todos')">Todos os anos (apaga o histórico)</button>
+      <button class="btn btn-ghost" onclick="closeModal('modalRemoveRow')">Cancelar</button>
+    </div>
+  </div>
+</div>
+
 <!-- MODAL: ADD ROW -->
 <div class="modal-overlay" id="modalAddRow">
   <div class="modal">
@@ -571,6 +585,13 @@
     <div class="modal-field">
       <label>Tipo</label>
       <select id="modalType"><option value="receita">Receita</option><option value="despesa">Despesa</option></select>
+    </div>
+    <div class="modal-field">
+      <label>Aparece em</label>
+      <select id="modalVigencia">
+        <option value="adiante" id="modalVigenciaAdiante">De agora em diante</option>
+        <option value="ano" id="modalVigenciaAno">Somente neste ano</option>
+      </select>
     </div>
     <div class="modal-btns">
       <button class="btn btn-accent" onclick="addRow()">Adicionar</button>
@@ -1032,6 +1053,29 @@ function ensurePaid() {
 }
 // Retorna (e cria se ainda não existir) o array de 12 meses de um campo da linha
 // para um ano específico. É assim que cada ano passa a ter seus próprios valores.
+// Vigência de uma linha do Anual: desde/ate (anos, inclusive; vazio = sem limite) e
+// ocultoEm (anos isolados em que ela não aparece). Linhas antigas, sem nada disso,
+// continuam aparecendo em todos os anos.
+function rowVisivel(row, year) {
+  if (row.desde != null && year < row.desde) return false;
+  if (row.ate   != null && year > row.ate)   return false;
+  return !(row.ocultoEm && row.ocultoEm[year]);
+}
+function rowApagaAno(row, year) {
+  ['values','paid','comments'].forEach(k => { if (row[k]) delete row[k][year]; });
+}
+// Garante que a linha apareça em `year` (usado ao copiar valores para um ano onde ela não existia).
+function rowTornaVisivel(row, year) {
+  if (row.ocultoEm) delete row.ocultoEm[year];
+  if (row.desde != null && year < row.desde) {
+    for (let y = year + 1; y < row.desde; y++) (row.ocultoEm = row.ocultoEm || {})[y] = true;
+    row.desde = year;
+  }
+  if (row.ate != null && year > row.ate) {
+    for (let y = row.ate + 1; y < year; y++) (row.ocultoEm = row.ocultoEm || {})[y] = true;
+    row.ate = year;
+  }
+}
 function rowYearArr(row, year, kind) {
   if (!row[kind]) row[kind] = {};
   if (!row[kind][year]) {
@@ -1090,9 +1134,9 @@ function renderTable() {
   document.getElementById('yearDisplay').textContent = state.year;
   const tb = document.getElementById('tableBody');
   tb.innerHTML = '';
-  const rec = state.rows.filter(r=>r.type==='receita');
-  const des = state.rows.filter(r=>r.type==='despesa');
   const ano = state.year;
+  const rec = state.rows.filter(r=>r.type==='receita' && rowVisivel(r,ano));
+  const des = state.rows.filter(r=>r.type==='despesa' && rowVisivel(r,ano));
 
   function mkRow(row) {
     const vals = rowYearArr(row, ano, 'values');
@@ -1239,9 +1283,37 @@ document.addEventListener('click', e => {
 document.addEventListener('keydown', e => {
   if (e.key==='Escape') closeComment();
 });
+let _removeRowId = null;
 function deleteRow(id) {
-  if(!confirm('Excluir esta linha?')) return;
-  state.rows=state.rows.filter(r=>r.id!==id); save(); renderTable();
+  const r = state.rows.find(x=>x.id===id); if(!r) return;
+  _removeRowId = id;
+  const ano = state.year;
+  document.getElementById('removeRowTitle').textContent = `Remover "${r.name}"`;
+  document.getElementById('removeRowText').textContent =
+    `Os valores e comentários dos anos removidos são apagados. Os demais anos não mudam.`;
+  document.getElementById('removeRowAno').textContent = `Só em ${ano}`;
+  document.getElementById('removeRowAdiante').textContent = `De ${ano} em diante`;
+  openModal('modalRemoveRow');
+}
+function confirmRemoveRow(modo) {
+  const r = state.rows.find(x=>x.id===_removeRowId); if(!r) return;
+  const ano = state.year;
+  if (modo === 'todos') {
+    if (!confirm('Excluir esta linha de TODOS os anos? O histórico dela será perdido.')) return;
+    state.rows = state.rows.filter(x=>x.id!==r.id);
+  } else if (modo === 'adiante') {
+    ['values','paid','comments'].forEach(k => Object.keys(r[k]||{}).forEach(y => { if (+y >= ano) delete r[k][y]; }));
+    r.ate = ano - 1;
+    if (r.desde != null && r.ate < r.desde) state.rows = state.rows.filter(x=>x.id!==r.id);
+  } else { // só este ano
+    rowApagaAno(r, ano);
+    if (r.desde === ano && r.ate === ano) state.rows = state.rows.filter(x=>x.id!==r.id);
+    else if (r.desde === ano) r.desde = ano + 1;
+    else if (r.ate === ano)   r.ate = ano - 1;
+    else (r.ocultoEm = r.ocultoEm || {})[ano] = true;
+  }
+  _removeRowId = null;
+  save(); closeModal('modalRemoveRow'); renderTable();
 }
 function changeYear(d) { state.year+=d; save(); renderTable(); }
 
@@ -1250,6 +1322,9 @@ function openAddRow(type) {
   document.getElementById('modalAddRowTitle').textContent = type==='receita'?'Nova Receita':'Nova Despesa';
   document.getElementById('modalType').value = type;
   document.getElementById('modalName').value = '';
+  document.getElementById('modalVigencia').value = 'adiante';
+  document.getElementById('modalVigenciaAdiante').textContent = `De ${state.year} em diante`;
+  document.getElementById('modalVigenciaAno').textContent = `Somente em ${state.year}`;
   openModal('modalAddRow');
   setTimeout(()=>document.getElementById('modalName').focus(), 60);
 }
@@ -1257,7 +1332,9 @@ function addRow() {
   const name=document.getElementById('modalName').value.trim();
   const type=document.getElementById('modalType').value;
   if(!name) return;
-  state.rows.push({id:gid(),name,type,values:{},paid:{},comments:{}});
+  const row = {id:gid(),name,type,values:{},paid:{},comments:{},desde:state.year};
+  if (document.getElementById('modalVigencia').value === 'ano') row.ate = state.year;
+  state.rows.push(row);
   save(); closeModal('modalAddRow'); renderTable();
 }
 document.getElementById('modalName').addEventListener('keydown',e=>{if(e.key==='Enter')addRow();});
@@ -1280,6 +1357,7 @@ function copyYearPlan() {
   if (isNaN(from) || isNaN(to) || from === to) return { from, to, plan, ignorados, itens: 0, invalido: true };
   state.rows.forEach(r => {
     if (tipo !== 'ambos' && r.type !== tipo) return;
+    if (!rowVisivel(r, from)) return;
     const src = (r.values && r.values[from]) || [];
     const dst = (r.values && r.values[to])   || [];
     for (let i = 0; i < 12; i++) {
@@ -1303,6 +1381,7 @@ function confirmCopyYear() {
   const { plan, to, invalido } = copyYearPlan();
   if (invalido || !plan.length) { alert('Nada para copiar com essas opções.'); return; }
   plan.forEach(({ r, i, v }) => {
+    rowTornaVisivel(r, to);
     rowYearArr(r, to, 'values')[i] = v;
     rowYearArr(r, to, 'paid')[i] = false;
   });
@@ -2032,8 +2111,8 @@ function renderProjecao() {
       <span class="proj-item-value ${v>0?'neg':''}">${v>0?fmtF(v):'—'}</span></div>`;
   });
 
-  const fixas = state.rows.filter(r=>r.type==='despesa').reduce((s,r)=>s+(rowYearArr(r,ano,'values')[fi]||0),0);
-  const recNextMonth = state.rows.filter(r=>r.type==='receita').reduce((s,r)=>s+(rowYearArr(r,ano,'values')[fi]||0),0);
+  const fixas = state.rows.filter(r=>r.type==='despesa' && rowVisivel(r,ano)).reduce((s,r)=>s+(rowYearArr(r,ano,'values')[fi]||0),0);
+  const recNextMonth = state.rows.filter(r=>r.type==='receita' && rowVisivel(r,ano)).reduce((s,r)=>s+(rowYearArr(r,ano,'values')[fi]||0),0);
   const saldoAnual = recNextMonth - fixas;
   const saldoFinal = saldoAnual - tot;
   const saldoColor = saldoFinal >= 0 ? 'var(--green)' : 'var(--red)';
